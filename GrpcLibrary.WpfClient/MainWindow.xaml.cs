@@ -1,23 +1,117 @@
-﻿using System.Text;
+﻿using System.Collections.ObjectModel;
 using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Data;
-using System.Windows.Documents;
-using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
-using System.Windows.Navigation;
-using System.Windows.Shapes;
+using Grpc.Core;
+using Grpc.Net.Client;
+using GrpcLibrary.Protos;
+using LibraryService = GrpcLibrary.Protos.LibraryService;
 
 namespace GrpcLibrary.WpfClient;
 
-/// <summary>
-/// Interaction logic for MainWindow.xaml
-/// </summary>
 public partial class MainWindow : Window
 {
+    private readonly ObservableCollection<Book> _catalog = new();
+    private readonly ObservableCollection<string> _searchLines = new();
+
+    private GrpcChannel? _channel;
+    private LibraryService.LibraryServiceClient? _client;
+    private AsyncDuplexStreamingCall<SearchRequest, SearchResponse>? _searchCall;
+
     public MainWindow()
     {
         InitializeComponent();
+        CatalogGrid.ItemsSource = _catalog;
+        SearchResultsList.ItemsSource = _searchLines;
+    }
+
+    private async void ConnectButton_Click(object sender, RoutedEventArgs e)
+    {
+        var address = ServerAddressBox.Text.Trim();
+
+        ConnectButton.IsEnabled = false;
+        StatusText.Text = "Подключение…";
+        StatusText.Foreground = Brushes.DimGray;
+
+        try
+        {
+            ResetConnection();
+
+            _channel = GrpcChannel.ForAddress(address);
+            _client = new LibraryService.LibraryServiceClient(_channel);
+
+            // Пробный унарный вызов с дедлайном 5 секунд: проверяем, что сервер отвечает.
+            await _client.GetBookAsync(
+                new GetBookRequest { Id = 1 },
+                deadline: DateTime.UtcNow.AddSeconds(5));
+
+            Tabs.IsEnabled = true;
+            StatusText.Text = $"Подключено: {address}";
+            StatusText.Foreground = Brushes.DarkGreen;
+        }
+        catch (RpcException ex)
+        {
+            ResetConnection();
+            Tabs.IsEnabled = false;
+            StatusText.Text = $"Ошибка: {ex.StatusCode} — {ex.Status.Detail}";
+            StatusText.Foreground = Brushes.DarkRed;
+        }
+        catch (Exception ex)
+        {
+            ResetConnection();
+            Tabs.IsEnabled = false;
+            StatusText.Text = $"Ошибка: {ex.Message}";
+            StatusText.Foreground = Brushes.DarkRed;
+        }
+        finally
+        {
+            ConnectButton.IsEnabled = true;
+        }
+    }
+
+    private void ResetConnection()
+    {
+        _searchCall?.Dispose();
+        _searchCall = null;
+        _client = null;
+        _channel?.Dispose();
+        _channel = null;
+    }
+
+    private async void GetBookButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_client is null)
+        {
+            return;
+        }
+
+        if (!int.TryParse(BookIdBox.Text.Trim(), out var id))
+        {
+            BookDetailsText.Text = "Введите целое число — идентификатор книги.";
+            return;
+        }
+
+        try
+        {
+            var book = await _client.GetBookAsync(new GetBookRequest { Id = id });
+            BookDetailsText.Text =
+                $"ID: {book.Id}\n" +
+                $"Название: «{book.Title}»\n" +
+                $"Автор: {book.Author}\n" +
+                $"Год: {book.Year}\n" +
+                $"ISBN: {book.Isbn}";
+        }
+        catch (RpcException ex) when (ex.StatusCode == StatusCode.NotFound)
+        {
+            BookDetailsText.Text = $"Книга не найдена: {ex.Status.Detail}";
+        }
+        catch (RpcException ex)
+        {
+            BookDetailsText.Text = $"Ошибка gRPC: {ex.StatusCode} — {ex.Status.Detail}";
+        }
+    }
+
+    private void Window_Closed(object? sender, EventArgs e)
+    {
+        ResetConnection();
     }
 }
