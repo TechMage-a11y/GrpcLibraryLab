@@ -217,6 +217,66 @@ public partial class MainWindow : Window
         return books;
     }
 
+    private async void SearchButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_client is null)
+        {
+            return;
+        }
+
+        var query = SearchQueryBox.Text.Trim();
+        if (query.Length == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            if (_searchCall is null)
+            {
+                _searchCall = _client.SearchBooks();
+                _ = ReadSearchResponsesAsync(_searchCall);
+            }
+
+            await _searchCall.RequestStream.WriteAsync(new SearchRequest { Query = query });
+        }
+        catch (Exception ex)
+        {
+            _searchCall?.Dispose();
+            _searchCall = null;
+            _searchLines.Add($"Ошибка отправки запроса: {ex.Message}");
+        }
+    }
+
+    private async Task ReadSearchResponsesAsync(
+        AsyncDuplexStreamingCall<SearchRequest, SearchResponse> call)
+    {
+        try
+        {
+            await foreach (var response in call.ResponseStream.ReadAllAsync())
+            {
+                if (response.Books.Count == 0)
+                {
+                    _searchLines.Add($"«{response.Query}» — ничего не найдено");
+                    continue;
+                }
+
+                _searchLines.Add($"«{response.Query}» — найдено книг: {response.Books.Count}");
+                foreach (var book in response.Books)
+                {
+                    _searchLines.Add($"    {book.Author} — «{book.Title}», {book.Year} г.");
+                }
+            }
+        }
+        catch (RpcException ex) when (ex.StatusCode == StatusCode.Cancelled)
+        {
+            // Поток отменён при закрытии окна или сбросе подключения — штатная ситуация.
+        }
+        catch (Exception ex)
+        {
+            _searchLines.Add($"Поток поиска завершён с ошибкой: {ex.Message}");
+        }
+    }
 
     private void Window_Closed(object? sender, EventArgs e)
     {
