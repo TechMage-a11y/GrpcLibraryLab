@@ -110,6 +110,47 @@ public partial class MainWindow : Window
         }
     }
 
+    private async void ListBooksButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_client is null)
+        {
+            return;
+        }
+
+        _catalog.Clear();
+
+        var request = new ListBooksRequest
+        {
+            AuthorContains = AuthorFilterBox.Text.Trim(),
+            YearFrom = int.TryParse(YearFromBox.Text.Trim(), out var from) ? from : 0,
+            YearTo = int.TryParse(YearToBox.Text.Trim(), out var to) ? to : 0
+        };
+
+        try
+        {
+            using var call = _client.ListBooks(request);
+
+            await foreach (var book in call.ResponseStream.ReadAllAsync())
+            {
+                _catalog.Add(book);
+                if (_catalog.Count == 1)
+                {
+                    CatalogGrid.ScrollIntoView(book);
+                }
+            }
+        }
+        catch (RpcException ex)
+        {
+            MessageBox.Show(
+                this,
+                $"Ошибка gRPC: {ex.StatusCode} — {ex.Status.Detail}",
+                "Каталог",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+    }
+
+
     private void Window_Closed(object? sender, EventArgs e)
     {
         ResetConnection();
