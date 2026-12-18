@@ -1,13 +1,13 @@
-<Project Sdk="Microsoft.NET.Sdk.Web">
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
-    <TargetFramework>net11.0</TargetFramework>
+    <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
 
 	<ItemGroup>
-		<Protos Include="..\Protos\library.proto" GrpcServices="Server" />
+		<Protobuf Include="..\Protos\library.proto" GrpcServices="Server" />
 	</ItemGroup>
 
   <ItemGroup>
