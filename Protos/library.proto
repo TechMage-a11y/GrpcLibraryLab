@@ -17,6 +17,8 @@ service LibraryService {
 
   // Двунаправленный поток: клиент шлёт запросы, сервер отвечает на каждый.
   rpc SearchBooks (stream SearchRequest) returns (stream SearchResponse);
+
+  rpc AddBook (Book) returns (Book);
 }
 
 message GetBookRequest {

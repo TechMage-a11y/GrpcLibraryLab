@@ -277,6 +277,50 @@ public partial class MainWindow : Window
             _searchLines.Add($"Поток поиска завершён с ошибкой: {ex.Message}");
         }
     }
+    private async void AddBookButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_client is null)
+        {
+            return;
+        }
+
+        if (!int.TryParse(AddYearBox.Text.Trim(), out var year))
+        {
+            AddBookStatusText.Foreground = Brushes.DarkRed;
+            AddBookStatusText.Text = "Ошибка ввода: год должен быть целым числом.";
+            return;
+        }
+
+        try
+        {
+            var created = await _client.AddBookAsync(new Book
+            {
+                Title = AddTitleBox.Text.Trim(),
+                Author = AddAuthorBox.Text.Trim(),
+                Year = year,
+                Isbn = AddIsbnBox.Text.Trim()
+            });
+
+            AddBookStatusText.Foreground = Brushes.DarkGreen;
+            AddBookStatusText.Text = $"Успешно добавлена книга с ID = {created.Id}: {created.Author} — «{created.Title}» ({created.Year} г.)";
+        }
+        catch (RpcException ex) when (ex.StatusCode == StatusCode.InvalidArgument)
+        {
+            AddBookStatusText.Foreground = Brushes.DarkRed;
+            AddBookStatusText.Text = $"Некорректные данные: {ex.Status.Detail}";
+        }
+        catch (RpcException ex) when (ex.StatusCode == StatusCode.AlreadyExists)
+        {
+            AddBookStatusText.Foreground = Brushes.DarkOrange;
+            AddBookStatusText.Text = $"Дубликат книги: {ex.Status.Detail}";
+        }
+        catch (RpcException ex)
+        {
+            AddBookStatusText.Foreground = Brushes.DarkRed;
+            AddBookStatusText.Text = $"Ошибка gRPC ({ex.StatusCode}): {ex.Status.Detail}";
+        }
+    }
+
 
     private void Window_Closed(object? sender, EventArgs e)
     {

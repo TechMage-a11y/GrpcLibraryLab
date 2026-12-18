@@ -14,6 +14,37 @@ public class LibraryGrpcService : LibraryService.LibraryServiceBase
         _logger = logger;
     }
 
+    public override Task<Book> AddBook(Book request, ServerCallContext context)
+    {
+        var title = request.Title.Trim();
+        var author = request.Author.Trim();
+        var isbn = request.Isbn.Trim();
+
+        if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(author))
+        {
+            throw new RpcException(
+                new Status(StatusCode.InvalidArgument, "Название и автор книги не могут быть пустыми."));
+        }
+
+        if (request.Year < 1450 || request.Year > 2100)
+        {
+            throw new RpcException(
+                new Status(StatusCode.InvalidArgument, "Год издания должен быть в диапазоне от 1450 до 2100."));
+        }
+
+        if (_store.ExistsByIsbn(isbn))
+        {
+            throw new RpcException(
+                new Status(StatusCode.AlreadyExists, $"Книга с ISBN «{isbn}» уже существует в каталоге."));
+        }
+
+        var created = _store.Add(title, author, request.Year, isbn);
+        _logger.LogInformation("Добавлена книга id={Id}: «{Title}»", created.Id, created.Title);
+
+        return Task.FromResult(created);
+    }
+
+
     // 1. Унарный вызов.
     public override Task<Book> GetBook(GetBookRequest request, ServerCallContext context)
     {

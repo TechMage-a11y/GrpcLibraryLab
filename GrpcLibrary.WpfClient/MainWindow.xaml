@@ -67,6 +67,42 @@
                 </Grid>
             </TabItem>
 
+            <TabItem Header="Добавить книгу">
+                <Grid Margin="10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="100"/>
+                        <ColumnDefinition Width="300"/>
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Название:" VerticalAlignment="Center" Margin="0,0,0,8"/>
+                    <TextBox x:Name="AddTitleBox" Grid.Row="0" Grid.Column="1" Margin="0,0,0,8"/>
+
+                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Автор:" VerticalAlignment="Center" Margin="0,0,0,8"/>
+                    <TextBox x:Name="AddAuthorBox" Grid.Row="1" Grid.Column="1" Margin="0,0,0,8"/>
+
+                    <TextBlock Grid.Row="2" Grid.Column="0" Text="Год:" VerticalAlignment="Center" Margin="0,0,0,8"/>
+                    <TextBox x:Name="AddYearBox" Grid.Row="2" Grid.Column="1" Margin="0,0,0,8"/>
+
+                    <TextBlock Grid.Row="3" Grid.Column="0" Text="ISBN:" VerticalAlignment="Center" Margin="0,0,0,8"/>
+                    <TextBox x:Name="AddIsbnBox" Grid.Row="3" Grid.Column="1" Margin="0,0,0,8"/>
+
+                    <Button Grid.Row="4" Grid.Column="1" Content="Добавить книгу"
+                            Click="AddBookButton_Click" Padding="12,4" HorizontalAlignment="Left"/>
+
+                    <TextBlock x:Name="AddBookStatusText" Grid.Row="5" Grid.Column="0" Grid.ColumnSpan="2"
+                               Margin="0,12,0,0" TextWrapping="Wrap" FontSize="14"/>
+                </Grid>
+            </TabItem>
+
+
             <TabItem Header="Импорт (поток клиента)">
                 <Grid Margin="10">
                     <Grid.RowDefinitions>

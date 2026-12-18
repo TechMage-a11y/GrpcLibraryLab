@@ -62,4 +62,18 @@ public class LibraryStore
             return book.Clone();
         }
     }
+
+    public bool ExistsByIsbn(string isbn)
+    {
+        if (string.IsNullOrWhiteSpace(isbn))
+        {
+            return false;
+        }
+
+        lock (_sync)
+        {
+            return _books.Any(b => string.Equals(b.Isbn, isbn.Trim(), StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
 }
