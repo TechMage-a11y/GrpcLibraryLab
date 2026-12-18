@@ -150,6 +150,73 @@ public partial class MainWindow : Window
         }
     }
 
+    private async void ImportButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_client is null)
+        {
+            return;
+        }
+
+        var books = ParseBooks(ImportTextBox.Text);
+        if (books.Count == 0)
+        {
+            ImportResultText.Text = "Нет строк для импорта.";
+            return;
+        }
+
+        try
+        {
+            using var call = _client.ImportBooks();
+
+            foreach (var book in books)
+            {
+                await call.RequestStream.WriteAsync(book);
+            }
+
+            // Сообщаем серверу, что запросов больше не будет.
+            await call.RequestStream.CompleteAsync();
+
+            // Дожидаемся единственного ответа сервера.
+            var result = await call.ResponseAsync;
+
+            ImportResultText.Text =
+                $"Отправлено: {books.Count}, добавлено: {result.Added}, " +
+                $"пропущено: {result.Skipped}. " +
+                $"Новые ID: {string.Join(", ", result.AddedIds)}";
+        }
+        catch (RpcException ex)
+        {
+            ImportResultText.Text = $"Ошибка gRPC: {ex.StatusCode} — {ex.Status.Detail}";
+        }
+    }
+
+    private static List<Book> ParseBooks(string text)
+    {
+        var books = new List<Book>();
+
+        foreach (var rawLine in text.Split(
+                     new[] { '\r', '\n' },
+                     StringSplitOptions.RemoveEmptyEntries))
+        {
+            var parts = rawLine.Split(';');
+
+            var author = parts.Length > 0 ? parts[0].Trim() : string.Empty;
+            var title = parts.Length > 1 ? parts[1].Trim() : string.Empty;
+            var year = parts.Length > 2 && int.TryParse(parts[2].Trim(), out var value)
+                ? value
+                : 0;
+
+            books.Add(new Book
+            {
+                Author = author,
+                Title = title,
+                Year = year
+            });
+        }
+
+        return books;
+    }
+
 
     private void Window_Closed(object? sender, EventArgs e)
     {
