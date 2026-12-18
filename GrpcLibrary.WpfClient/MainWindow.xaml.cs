@@ -16,6 +16,7 @@ public partial class MainWindow : Window
     private GrpcChannel? _channel;
     private LibraryService.LibraryServiceClient? _client;
     private AsyncDuplexStreamingCall<SearchRequest, SearchResponse>? _searchCall;
+    private CancellationTokenSource? _listCts;
 
     public MainWindow()
     {
@@ -70,6 +71,9 @@ public partial class MainWindow : Window
 
     private void ResetConnection()
     {
+        _listCts?.Cancel();
+        _listCts?.Dispose();
+        _listCts = null;
         _searchCall?.Dispose();
         _searchCall = null;
         _client = null;
@@ -92,13 +96,20 @@ public partial class MainWindow : Window
 
         try
         {
-            var book = await _client.GetBookAsync(new GetBookRequest { Id = id });
+            var book = await _client.GetBookAsync(
+                new GetBookRequest { Id = id },
+                deadline: DateTime.UtcNow.AddSeconds(1));
+
             BookDetailsText.Text =
                 $"ID: {book.Id}\n" +
                 $"Название: «{book.Title}»\n" +
                 $"Автор: {book.Author}\n" +
                 $"Год: {book.Year}\n" +
                 $"ISBN: {book.Isbn}";
+        }
+        catch (RpcException ex) when (ex.StatusCode == StatusCode.DeadlineExceeded)
+        {
+            BookDetailsText.Text = "Превышено время ожидания ответа от сервера (DeadlineExceeded).";
         }
         catch (RpcException ex) when (ex.StatusCode == StatusCode.NotFound)
         {
@@ -118,6 +129,12 @@ public partial class MainWindow : Window
         }
 
         _catalog.Clear();
+        CatalogStatusText.Text = "Загрузка...";
+        LoadCatalogButton.IsEnabled = false;
+        CancelCatalogButton.IsEnabled = true;
+
+        _listCts?.Dispose();
+        _listCts = new CancellationTokenSource();
 
         var request = new ListBooksRequest
         {
@@ -128,9 +145,9 @@ public partial class MainWindow : Window
 
         try
         {
-            using var call = _client.ListBooks(request);
+            using var call = _client.ListBooks(request, cancellationToken: _listCts.Token);
 
-            await foreach (var book in call.ResponseStream.ReadAllAsync())
+            await foreach (var book in call.ResponseStream.ReadAllAsync(_listCts.Token))
             {
                 _catalog.Add(book);
                 if (_catalog.Count == 1)
@@ -138,9 +155,20 @@ public partial class MainWindow : Window
                     CatalogGrid.ScrollIntoView(book);
                 }
             }
+
+            CatalogStatusText.Text = $"Загружено книг: {_catalog.Count}";
+        }
+        catch (RpcException ex) when (ex.StatusCode == StatusCode.Cancelled)
+        {
+            CatalogStatusText.Text = "Загрузка отменена";
+        }
+        catch (OperationCanceledException)
+        {
+            CatalogStatusText.Text = "Загрузка отменена";
         }
         catch (RpcException ex)
         {
+            CatalogStatusText.Text = string.Empty;
             MessageBox.Show(
                 this,
                 $"Ошибка gRPC: {ex.StatusCode} — {ex.Status.Detail}",
@@ -148,6 +176,18 @@ public partial class MainWindow : Window
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
         }
+        finally
+        {
+            LoadCatalogButton.IsEnabled = true;
+            CancelCatalogButton.IsEnabled = false;
+            _listCts?.Dispose();
+            _listCts = null;
+        }
+    }
+
+    private void CancelCatalogButton_Click(object sender, RoutedEventArgs e)
+    {
+        _listCts?.Cancel();
     }
 
     private async void ImportButton_Click(object sender, RoutedEventArgs e)

@@ -46,8 +46,10 @@ public class LibraryGrpcService : LibraryService.LibraryServiceBase
 
 
     // 1. Унарный вызов.
-    public override Task<Book> GetBook(GetBookRequest request, ServerCallContext context)
+    public override async Task<Book> GetBook(GetBookRequest request, ServerCallContext context)
     {
+        await Task.Delay(2000, context.CancellationToken);
+
         var book = _store.Find(request.Id);
         if (book is null)
         {
@@ -55,8 +57,9 @@ public class LibraryGrpcService : LibraryService.LibraryServiceBase
                 new Status(StatusCode.NotFound, $"Книга с id={request.Id} не найдена"));
         }
 
-        return Task.FromResult(book);
+        return book;
     }
+
 
     // 2. Поток сервера.
     public override async Task ListBooks(

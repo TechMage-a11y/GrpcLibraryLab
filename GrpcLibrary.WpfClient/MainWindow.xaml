@@ -51,7 +51,10 @@
                         <TextBox x:Name="YearFromBox" Width="60" Margin="8,0"/>
                         <TextBlock Text="до:" VerticalAlignment="Center"/>
                         <TextBox x:Name="YearToBox" Width="60" Margin="8,0"/>
-                        <Button Content="Загрузить каталог" Click="ListBooksButton_Click" Padding="12,4"/>
+                        <Button x:Name="LoadCatalogButton" Content="Загрузить каталог" Click="ListBooksButton_Click" Padding="12,4"/>
+                        <Button x:Name="CancelCatalogButton" Content="Отменить загрузку" Click="CancelCatalogButton_Click"
+                                Padding="12,4" Margin="8,0,0,0" IsEnabled="False"/>
+                        <TextBlock x:Name="CatalogStatusText" Margin="12,0,0,0" VerticalAlignment="Center"/>
                     </StackPanel>
                     <DataGrid x:Name="CatalogGrid" Grid.Row="1"
                               AutoGenerateColumns="False" IsReadOnly="True"
